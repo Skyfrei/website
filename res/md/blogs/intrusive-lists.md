@@ -6,7 +6,6 @@ wordNum: 0
 readTime: 0
 ---
 
-
 ## Working with order books
 
 Generally these order books are split into
