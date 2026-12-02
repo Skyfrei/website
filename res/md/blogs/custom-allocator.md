@@ -115,7 +115,7 @@ code, instead of writing it manually. What this interface is doing for us
 is simple, we are defining a generic Allocator that requires the user
 the input the size of the allocator and additionally define what types
 their bins take, and how big the size of the bin is dependend on the 
-arena size. All that code translates into this for the user
+arena size. All that code translates into this for the user.
 
 ```cpp
 // Arena of size 1 MB where the first bin is PD type, second bin
@@ -123,4 +123,35 @@ arena size. All that code translates into this for the user
 // 1 MB * 0.3
 Allocator<(1<<20), Pair<PD, 0.6>, Pair<MD, 0.3>> allocator; 
 ```
+
+Our arena is split into bins which means we need a way to figure out 
+where one bin stops and where another starts. To do this we make
+use of std::array in our ctor.
+```cpp
+// ...
+std::array<std::uint8_t *, sizeof...(pairs) + 1> bins;
+
+Allocator() {
+  static std::array<double, sizeof...(pairs)> type_sizes = {
+      static_cast<double>(pairs::val)...};
+
+  std::uint8_t *mem =
+      reinterpret_cast<std::uint8_t *>(std::malloc(ArenaSize));
+
+  std::size_t total_size = 0;
+
+  for (std::size_t i{}; i < sizeof...(pairs); i++) {
+    std::size_t size = (static_cast<std::size_t>(ArenaSize * type_sizes[i]));
+    bins[i] = mem + total_size;
+    total_size += size;
+  }
+
+  bins[bins.size() - 1] = mem + total_size;
+}
+// ...
+```
+Now we have our allocated memory beautiful split into bins. So far so good,
+we now need a way to define which parts of our fixed sized bins 
+are empty (not allocated) and which are allocated (dynamic bins similarity).
+To do this we use a bitset (absolute shit show begins now).
 

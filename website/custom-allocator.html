@@ -367,8 +367,8 @@ tr:hover {
         <h1>Custom arena-bin allocator</h1>
         <div class="post-meta">
           <time datetime="2026-12-02">2026-12-02</time>
-          <span> • 4 min read</span>
-          <span> • 867 words</span>
+          <span> • 5 min read</span>
+          <span> • 1013 words</span>
         </div>
 
         
@@ -495,13 +495,43 @@ code, instead of writing it manually. What this interface is doing for us
 is simple, we are defining a generic Allocator that requires the user
 the input the size of the allocator and additionally define what types
 their bins take, and how big the size of the bin is dependend on the
-arena size. All that code translates into this for the user</p>
+arena size. All that code translates into this for the user.</p>
 <pre style="background-color:#181818;">
 <span style="font-style:italic;color:#cc6666;">// Arena of size 1 MB where the first bin is PD type, second bin
 </span><span style="font-style:italic;color:#cc6666;">// MD types and respectively they are size 1 MB * 0.6 and 
 </span><span style="font-style:italic;color:#cc6666;">// 1 MB * 0.3
 </span><span style="color:#e4e4e4;">Allocator&lt;(</span><span style="color:#cc8c3c;">1</span><span style="font-weight:bold;color:#ffdd33;">&lt;&lt;</span><span style="color:#cc8c3c;">20</span><span style="color:#e4e4e4;">), Pair&lt;PD, </span><span style="color:#cc8c3c;">0.6</span><span style="color:#e4e4e4;">&gt;, Pair&lt;MD, </span><span style="color:#cc8c3c;">0.3</span><span style="color:#e4e4e4;">&gt;&gt; allocator; 
 </span></pre>
+<p>Our arena is split into bins which means we need a way to figure out
+where one bin stops and where another starts. To do this we make
+use of std::array in our ctor.</p>
+<pre style="background-color:#181818;">
+<span style="font-style:italic;color:#cc6666;">// ...
+</span><span style="color:#e4e4e4;">std::array&lt;std::</span><span style="color:#95a99f;">uint8_t </span><span style="font-weight:bold;color:#ffdd33;">*</span><span style="color:#e4e4e4;">, </span><span style="font-weight:bold;color:#ffdd33;">sizeof...</span><span style="color:#e4e4e4;">(pairs) </span><span style="font-weight:bold;color:#ffdd33;">+ </span><span style="color:#cc8c3c;">1</span><span style="color:#e4e4e4;">&gt; bins;
+</span><span style="color:#e4e4e4;">
+</span><span style="color:#e4e4e4;">Allocator() {
+</span><span style="color:#e4e4e4;">  </span><span style="font-weight:bold;color:#ffdd33;">static</span><span style="color:#e4e4e4;"> std::array</span><span style="font-weight:bold;color:#ffdd33;">&lt;</span><span style="color:#95a99f;">double</span><span style="color:#e4e4e4;">, </span><span style="font-weight:bold;color:#ffdd33;">sizeof...</span><span style="color:#e4e4e4;">(pairs)</span><span style="font-weight:bold;color:#ffdd33;">&gt;</span><span style="color:#e4e4e4;"> type_sizes </span><span style="font-weight:bold;color:#ffdd33;">= </span><span style="color:#e4e4e4;">{
+</span><span style="color:#e4e4e4;">      </span><span style="font-weight:bold;color:#ffdd33;">static_cast</span><span style="color:#e4e4e4;">&lt;</span><span style="color:#95a99f;">double</span><span style="color:#e4e4e4;">&gt;(pairs::val)</span><span style="font-weight:bold;color:#ffdd33;">...</span><span style="color:#e4e4e4;">};
+</span><span style="color:#e4e4e4;">
+</span><span style="color:#e4e4e4;">  std::</span><span style="color:#95a99f;">uint8_t </span><span style="font-weight:bold;color:#ffdd33;">*</span><span style="color:#e4e4e4;">mem </span><span style="font-weight:bold;color:#ffdd33;">=
+</span><span style="color:#e4e4e4;">      </span><span style="font-weight:bold;color:#ffdd33;">reinterpret_cast</span><span style="color:#e4e4e4;">&lt;std::</span><span style="color:#95a99f;">uint8_t </span><span style="font-weight:bold;color:#ffdd33;">*</span><span style="color:#e4e4e4;">&gt;(std::</span><span style="font-weight:bold;color:#e4e4e4;">malloc</span><span style="color:#e4e4e4;">(ArenaSize));
+</span><span style="color:#e4e4e4;">
+</span><span style="color:#e4e4e4;">  std::</span><span style="color:#95a99f;">size_t</span><span style="color:#e4e4e4;"> total_size </span><span style="font-weight:bold;color:#ffdd33;">= </span><span style="color:#cc8c3c;">0</span><span style="color:#e4e4e4;">;
+</span><span style="color:#e4e4e4;">
+</span><span style="color:#e4e4e4;">  </span><span style="font-weight:bold;color:#ffdd33;">for </span><span style="color:#e4e4e4;">(std::</span><span style="color:#95a99f;">size_t</span><span style="color:#e4e4e4;"> i{}; i </span><span style="font-weight:bold;color:#ffdd33;">&lt; sizeof...</span><span style="color:#e4e4e4;">(pairs); i</span><span style="font-weight:bold;color:#ffdd33;">++</span><span style="color:#e4e4e4;">) {
+</span><span style="color:#e4e4e4;">    std::</span><span style="color:#95a99f;">size_t</span><span style="color:#e4e4e4;"> size </span><span style="font-weight:bold;color:#ffdd33;">= </span><span style="color:#e4e4e4;">(</span><span style="font-weight:bold;color:#ffdd33;">static_cast</span><span style="color:#e4e4e4;">&lt;std::</span><span style="color:#95a99f;">size_t</span><span style="color:#e4e4e4;">&gt;(ArenaSize </span><span style="font-weight:bold;color:#ffdd33;">*</span><span style="color:#e4e4e4;"> type_sizes[i]));
+</span><span style="color:#e4e4e4;">    bins[i] </span><span style="font-weight:bold;color:#ffdd33;">=</span><span style="color:#e4e4e4;"> mem </span><span style="font-weight:bold;color:#ffdd33;">+</span><span style="color:#e4e4e4;"> total_size;
+</span><span style="color:#e4e4e4;">    total_size </span><span style="font-weight:bold;color:#ffdd33;">+=</span><span style="color:#e4e4e4;"> size;
+</span><span style="color:#e4e4e4;">  }
+</span><span style="color:#e4e4e4;">
+</span><span style="color:#e4e4e4;">  bins[bins.size() </span><span style="font-weight:bold;color:#ffdd33;">- </span><span style="color:#cc8c3c;">1</span><span style="color:#e4e4e4;">] </span><span style="font-weight:bold;color:#ffdd33;">=</span><span style="color:#e4e4e4;"> mem </span><span style="font-weight:bold;color:#ffdd33;">+</span><span style="color:#e4e4e4;"> total_size;
+</span><span style="color:#e4e4e4;">}
+</span><span style="font-style:italic;color:#cc6666;">// ...
+</span></pre>
+<p>Now we have our allocated memory beautiful split into bins. So far so good,
+we now need a way to define which parts of our fixed sized bins
+are empty (not allocated) and which are allocated (dynamic bins similarity).
+To do this we use a bitset (absolute shit show begins now).</p>
 
       </section>
     </article>
