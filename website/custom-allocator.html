@@ -368,7 +368,7 @@ tr:hover {
         <div class="post-meta">
           <time datetime="2026-12-02">2026-12-02</time>
           <span> • 5 min read</span>
-          <span> • 1193 words</span>
+          <span> • 1192 words</span>
         </div>
 
         
@@ -537,23 +537,13 @@ we now need a way to define which parts of our fixed sized bins
 are empty (not allocated) and which are allocated. After this we can
 proceed with the allocate and deallocate methods.
 To do this we use a bitset (absolute shit show begins now), specifically
-n + 1 bitset, where n in this case is the number of static bins we are using</p>
-<ul>
-<li>the dynamic bin.</li>
-</ul>
+n + 1 bitset, where n in this case is the number of static bins we are using
+the dynamic bin.</p>
 <p>Initially we need a way to know how much the dynamic bin will be in ratio so we
 slightly change our signature float calculating function to return a double
 the total ratio amount instead of a bool.</p>
 <pre style="background-color:#181818;">
-<span style="font-style:italic;color:#cc6666;">// ...
-</span><span style="font-weight:bold;color:#ffdd33;">using</span><span style="color:#e4e4e4;"> BitsetTuple </span><span style="font-weight:bold;color:#ffdd33;">= </span><span style="color:#95a99f;">decltype</span><span style="color:#e4e4e4;">(get_arena_partition());
-</span><span style="color:#e4e4e4;">private</span><span style="font-weight:bold;color:#ffdd33;">:
-</span><span style="color:#e4e4e4;">    </span><span style="font-weight:bold;color:#ffdd33;">static constexpr</span><span style="color:#e4e4e4;"> std::</span><span style="color:#95a99f;">size_t</span><span style="color:#e4e4e4;"> dynamic_bin_size </span><span style="font-weight:bold;color:#ffdd33;">= </span><span style="color:#cc8c3c;">64</span><span style="color:#e4e4e4;">; </span><span style="font-style:italic;color:#cc6666;">// chunks of dynamic bin
-</span><span style="color:#e4e4e4;">    BitsetTuple bitmap;
-</span><span style="font-style:italic;color:#cc6666;">// ...
-</span><span style="color:#e4e4e4;">
-</span><span style="color:#e4e4e4;">
-</span><span style="color:#95a99f;">template </span><span style="color:#e4e4e4;">&lt;IsPair</span><span style="font-weight:bold;color:#ffdd33;">...</span><span style="color:#e4e4e4;"> pairs&gt; </span><span style="font-weight:bold;color:#ffdd33;">static constexpr </span><span style="color:#95a99f;">double </span><span style="font-weight:bold;color:#e4e4e4;">calc_float_sum</span><span style="color:#e4e4e4;">() {
+<span style="color:#95a99f;">template </span><span style="color:#e4e4e4;">&lt;IsPair</span><span style="font-weight:bold;color:#ffdd33;">...</span><span style="color:#e4e4e4;"> pairs&gt; </span><span style="font-weight:bold;color:#ffdd33;">static constexpr </span><span style="color:#95a99f;">double </span><span style="font-weight:bold;color:#e4e4e4;">calc_float_sum</span><span style="color:#e4e4e4;">() {
 </span><span style="font-style:italic;color:#cc6666;">// ...
 </span><span style="color:#e4e4e4;">}
 </span><span style="color:#e4e4e4;">
@@ -564,6 +554,13 @@ the total ratio amount instead of a bool.</p>
 </span><span style="color:#e4e4e4;">      std::bitset</span><span style="font-weight:bold;color:#ffdd33;">&lt;static_cast</span><span style="color:#e4e4e4;">&lt;std::</span><span style="color:#95a99f;">size_t</span><span style="color:#e4e4e4;">&gt;(
 </span><span style="color:#e4e4e4;">          (ArenaSize </span><span style="font-weight:bold;color:#ffdd33;">* </span><span style="color:#e4e4e4;">(</span><span style="color:#cc8c3c;">1 </span><span style="font-weight:bold;color:#ffdd33;">- </span><span style="color:#e4e4e4;">calc_float_sum())) </span><span style="font-weight:bold;color:#ffdd33;">/</span><span style="color:#e4e4e4;"> dynamic_bin_size)</span><span style="font-weight:bold;color:#ffdd33;">&gt;&gt;</span><span style="color:#e4e4e4;">{};
 </span><span style="color:#e4e4e4;">}
+</span><span style="font-style:italic;color:#cc6666;">// ...
+</span><span style="font-weight:bold;color:#ffdd33;">using</span><span style="color:#e4e4e4;"> BitsetTuple </span><span style="font-weight:bold;color:#ffdd33;">= </span><span style="color:#95a99f;">decltype</span><span style="color:#e4e4e4;">(get_arena_partition());
+</span><span style="color:#e4e4e4;">private</span><span style="font-weight:bold;color:#ffdd33;">:
+</span><span style="color:#e4e4e4;">    </span><span style="font-weight:bold;color:#ffdd33;">static constexpr</span><span style="color:#e4e4e4;"> std::</span><span style="color:#95a99f;">size_t</span><span style="color:#e4e4e4;"> dynamic_bin_size </span><span style="font-weight:bold;color:#ffdd33;">= </span><span style="color:#cc8c3c;">64</span><span style="color:#e4e4e4;">; </span><span style="font-style:italic;color:#cc6666;">// chunks of dynamic bin
+</span><span style="color:#e4e4e4;">    BitsetTuple bitmap;
+</span><span style="font-style:italic;color:#cc6666;">// ...
+</span><span style="color:#e4e4e4;">
 </span></pre>
 <p>After all this all thats left is to initialize the bitmap on ctor
 and now we finally have a usable structure that we can easily
