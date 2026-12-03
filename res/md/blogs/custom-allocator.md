@@ -133,13 +133,13 @@ use of std::array in our ctor.
 ```cpp
 // ...
 std::array<std::uint8_t *, sizeof...(pairs) + 1> bins;
+std::uint8_t *mem;
 
 Arena() {
   static constexpr std::array<double, sizeof...(pairs)> type_sizes = {
       static_cast<double>(pairs::val)...};
 
-  std::uint8_t *mem =
-      reinterpret_cast<std::uint8_t *>(std::malloc(ArenaSize));
+  mem = reinterpret_cast<std::uint8_t *>(std::malloc(ArenaSize));
 
   std::size_t total_size = 0;
 
@@ -156,6 +156,51 @@ Arena() {
 ```
 Now we have our allocated memory beautifully split into bins. So far so good,
 we now need a way to define which parts of our fixed sized bins 
-are empty (not allocated) and which are allocated.
-To do this we use a bitset (absolute shit show begins now).
+are empty (not allocated) and which are allocated. After this we can
+proceed with the allocate and deallocate methods.
+To do this we use a bitset (absolute shit show begins now), specifically
+n + 1 bitset, where n in this case is the number of static bins we are using
++ the dynamic bin.
+
+Initially we need a way to know how much the dynamic bin will be in ratio so we
+slightly change our signature float calculating function to return a double
+the total ratio amount instead of a bool.
+
+
+```cpp
+// ...
+using BitsetTuple = decltype(get_arena_partition());
+private:
+    static constexpr std::size_t dynamic_bin_size = 64; // chunks of dynamic bin
+    BitsetTuple bitmap;
+// ...
+
+
+template <IsPair... pairs> static constexpr double calc_float_sum() {
+// ...
+}
+
+static constexpr auto get_arena_partition() {
+  return std::tuple<
+      std::bitset<static_cast<std::size_t>((ArenaSize * pairs::val) /
+                                           sizeof(typename pairs::type))>...,
+      std::bitset<static_cast<std::size_t>(
+          (ArenaSize * (1 - calc_float_sum())) / dynamic_bin_size)>>{};
+}
+```
+After all this all thats left is to initialize the bitmap on ctor
+and now we finally have a usable structure that we can easily 
+allocate and deallocate.
+
+```cpp
+Allocator() : bitmap(get_arena_partition()){
+//...
+}
+```
+
+
+
+
+
+
 
