@@ -160,7 +160,7 @@ are empty (not allocated) and which are allocated. After this we can
 proceed with the allocate and deallocate methods.
 To do this we use a bitset (absolute shit show begins now), specifically
 n + 1 bitset, where n in this case is the number of static bins we are using
-+ the dynamic bin.
+the dynamic bin.
 
 Initially we need a way to know how much the dynamic bin will be in ratio so we
 slightly change our signature float calculating function to return a double
@@ -168,14 +168,6 @@ the total ratio amount instead of a bool.
 
 
 ```cpp
-// ...
-using BitsetTuple = decltype(get_arena_partition());
-private:
-    static constexpr std::size_t dynamic_bin_size = 64; // chunks of dynamic bin
-    BitsetTuple bitmap;
-// ...
-
-
 template <IsPair... pairs> static constexpr double calc_float_sum() {
 // ...
 }
@@ -187,6 +179,13 @@ static constexpr auto get_arena_partition() {
       std::bitset<static_cast<std::size_t>(
           (ArenaSize * (1 - calc_float_sum())) / dynamic_bin_size)>>{};
 }
+// ...
+using BitsetTuple = decltype(get_arena_partition());
+private:
+    static constexpr std::size_t dynamic_bin_size = 64; // chunks of dynamic bin
+    BitsetTuple bitmap;
+// ...
+
 ```
 After all this all thats left is to initialize the bitmap on ctor
 and now we finally have a usable structure that we can easily 
