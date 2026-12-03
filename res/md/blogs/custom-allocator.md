@@ -11,11 +11,10 @@ readTime: 0
 Working with high speed machinery usually requires 
 software that goes hand in hand with it, meaning 
 you need some sort of software that produces reasonable
-high speed results. The current machinery I am working
-with is high speed rails (up to 250km/h). Trains in general
-use a custom protocol called TRDP or train real time
-data protocol, in itself the protocol is very simplistic
-you have a header, the header contains things such as a way
+high speed results. Some machinery like high speed
+rails go up to 250km/h. For these transportation railed machines 
+a custom protocol called TRDP is used, in itself the protocol is very simple.
+You have a header, the header contains things such as a way
 to sort the packages you receive and a payload which is
 variable length. The [TRDP](https://de.wikipedia.org/wiki/Train_Real_Time_Data_Protocol)
 packages themselves can split
@@ -92,7 +91,7 @@ concept IsPair = is_pair<T>::value;
 
 template <IsPair... pairs> static constexpr bool calc_float_sum() {
   constexpr std::array<double, sizeof...(pairs)> arr = {
-      static_cast<double>(pairs::value)...};
+      static_cast<double>(pairs::val)...};
 
   double res{};
   for (std::size_t i{}; i < arr.size(); i++) {
@@ -101,19 +100,22 @@ template <IsPair... pairs> static constexpr bool calc_float_sum() {
   return res < 1.0;
 }
 
-template <std::size_t ArenaSize, IsPair... pairs> class Allocator {};
+template <std::size_t ArenaSize, IsPair... pairs> class Arena {
+  static_assert(calc_float_sum<pairs...>,
+                "Arena pairs need to be less than 1");
+};
 
 ```
 
-Before you leave, templates are a very powerful tool that looks
+Before you leave, templates are a very powerful tool that look
 like very anicent lost technology that no one can really read. However,
 given time and patience, they are very useful and you can do
 amazing things with. Realistically, C++ has the only template functionality
 out of programming languages I have tried where I find that templates
 are actually useful to learn. With templates in C++ you are generating
 code, instead of writing it manually. What this interface is doing for us
-is simple, we are defining a generic Allocator that requires the user
-the input the size of the allocator and additionally define what types
+is simple, we are defining a generic Arena that requires the user
+to input the size of the allocator and additionally define what types
 their bins take, and how big the size of the bin is dependend on the 
 arena size. All that code translates into this for the user.
 
@@ -121,7 +123,8 @@ arena size. All that code translates into this for the user.
 // Arena of size 1 MB where the first bin is PD type, second bin
 // MD types and respectively they are size 1 MB * 0.6 and 
 // 1 MB * 0.3
-Allocator<(1<<20), Pair<PD, 0.6>, Pair<MD, 0.3>> allocator; 
+//[ Bin 0: PD (60%) | Bin 1: MD (30%) | Dynamic Fallback (10%) ]
+Arena<(1<<20), Pair<PD, 0.6>, Pair<MD, 0.3>> allocator; 
 ```
 
 Our arena is split into bins which means we need a way to figure out 
@@ -131,8 +134,8 @@ use of std::array in our ctor.
 // ...
 std::array<std::uint8_t *, sizeof...(pairs) + 1> bins;
 
-Allocator() {
-  static std::array<double, sizeof...(pairs)> type_sizes = {
+Arena() {
+  static constexpr std::array<double, sizeof...(pairs)> type_sizes = {
       static_cast<double>(pairs::val)...};
 
   std::uint8_t *mem =
@@ -146,12 +149,13 @@ Allocator() {
     total_size += size;
   }
 
+
   bins[bins.size() - 1] = mem + total_size;
 }
 // ...
 ```
-Now we have our allocated memory beautiful split into bins. So far so good,
+Now we have our allocated memory beautifully split into bins. So far so good,
 we now need a way to define which parts of our fixed sized bins 
-are empty (not allocated) and which are allocated (dynamic bins similarity).
+are empty (not allocated) and which are allocated.
 To do this we use a bitset (absolute shit show begins now).
 
